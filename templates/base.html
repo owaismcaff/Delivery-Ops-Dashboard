@@ -252,22 +252,50 @@ document.querySelectorAll('.dash-table-wrap').forEach(function(wrap) {
 
 // Dark mode toggle - persisted via localStorage, applied as data-theme on
 // <html> (see the inline head script above, which applies it pre-paint to
-// avoid a flash of the wrong theme on later page loads). Known gap: the
-// Plotly trend/volume charts aren't theme-aware yet (fixed light template),
-// so they'll stay light-styled in dark mode for now.
+// avoid a flash of the wrong theme on later page loads). Also restyles any
+// Plotly charts already on the page via Plotly.relayout() - charts.py's
+// server-rendered figure is always the light template (Plotly has no CSS
+// variable concept of its own), so switching to dark re-colors the live
+// chart objects directly instead of re-rendering them.
 (function() {
     var themeBtn = document.getElementById('themeToggle');
     var root = document.documentElement;
+    var CHART_COLORS = {
+        light: { bg: '#ffffff', text: '#1e293b', grid: '#eef1f6' },
+        dark: { bg: '#161b22', text: '#e6edf3', grid: '#21262d' },
+    };
 
     function currentTheme() {
         return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
     }
+    function applyChartTheme(theme) {
+        if (!window.Plotly) return;
+        var c = CHART_COLORS[theme];
+        document.querySelectorAll('.js-plotly-plot').forEach(function(gd) {
+            try {
+                Plotly.relayout(gd, {
+                    plot_bgcolor: c.bg, paper_bgcolor: c.bg,
+                    'font.color': c.text,
+                    'xaxis.gridcolor': c.grid, 'xaxis.linecolor': c.grid, 'xaxis.zerolinecolor': c.grid,
+                    'yaxis.gridcolor': c.grid, 'yaxis.linecolor': c.grid, 'yaxis.zerolinecolor': c.grid,
+                });
+            } catch (e) {}
+        });
+    }
     function apply(theme) {
         root.setAttribute('data-theme', theme);
         themeBtn.textContent = theme === 'dark' ? '☀ Light mode' : '☾ Dark mode';
+        applyChartTheme(theme);
     }
 
     apply(currentTheme());
+    // Plotly's own script (loaded via the trend chart's include_plotlyjs=
+    // "cdn") may still be downloading when this runs on first page load -
+    // retry shortly after so the initial theme still reaches the charts
+    // once Plotly is actually ready, instead of only applying on the next
+    // manual toggle.
+    if (!window.Plotly) setTimeout(function() { applyChartTheme(currentTheme()); }, 400);
+
     themeBtn.addEventListener('click', function() {
         var next = currentTheme() === 'dark' ? 'light' : 'dark';
         apply(next);
