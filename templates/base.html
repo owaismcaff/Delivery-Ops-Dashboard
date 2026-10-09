@@ -23,7 +23,11 @@
 <div class="layout">
 
   <div class="sidebar" id="sidebar">
-    <img src="{{ url_for('static', filename='mcaffeine_logo.png') }}" alt="mCaffeine" class="sidebar-logo">
+    <div class="sidebar-logo-row">
+      <img src="{{ url_for('static', filename='mcaffeine_logo.png') }}" alt="mCaffeine" class="sidebar-logo">
+      <span class="logo-sep">×</span>
+      <span class="hyphen-logo-badge"><img src="{{ url_for('static', filename='hyphen_logo.svg') }}" alt="Hyphen"></span>
+    </div>
     {% if session.get('is_admin') %}
     <h2>Upload daily data</h2>
     <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
@@ -158,12 +162,10 @@
 
   <div class="main">
     <div class="main-header-row">
-      <div>
-        <button type="button" id="sidebarToggle" class="sidebar-toggle"></button>
-        <h1>Delivery Ops Dashboard</h1>
-      </div>
+      <h1>Delivery Ops Dashboard</h1>
       <button type="button" id="themeToggle" class="theme-toggle-icon" aria-label="Toggle dark mode"></button>
     </div>
+    <button type="button" id="sidebarToggle" class="sidebar-toggle"></button>
     {% if store_timestamp %}<div class="last-updated">Data last updated: {{ store_timestamp }}</div>{% endif %}
 
     <div class="top-tabs">

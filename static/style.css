@@ -75,7 +75,14 @@ html, body { margin: 0; background: var(--bg); color: var(--text-primary); overf
     margin-bottom: 0.9rem;
 }
 .sidebar-toggle:hover { background: var(--surface-alt); }
-.sidebar-logo { display: block; height: 32px; width: auto; margin: 0 0 1.1rem 0; }
+.sidebar-logo-row { display: flex; align-items: center; gap: 8px; margin: 0 0 1.1rem 0; }
+.sidebar-logo { display: block; height: 28px; width: auto; }
+.logo-sep { color: var(--text-faint); font-size: 14px; }
+.hyphen-logo-badge {
+    background: #ffffff; border: 1px solid var(--border-strong); border-radius: 6px;
+    padding: 3px 8px; display: inline-flex; align-items: center;
+}
+.hyphen-logo-badge img { display: block; height: 14px; width: auto; }
 .main-header-row { display: flex; align-items: flex-start; justify-content: space-between; }
 .theme-toggle-icon {
     background: var(--surface); border: 1px solid var(--border-strong); border-radius: 50%;
