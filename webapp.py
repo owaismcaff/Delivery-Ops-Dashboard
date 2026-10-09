@@ -18,6 +18,7 @@ import gc
 import os
 import secrets
 from datetime import timedelta
+from urllib.parse import urlencode
 
 import pandas as pd
 from flask import Flask, Response, redirect, render_template, request, session, url_for
@@ -351,6 +352,26 @@ def _cut_extra_qs(dim_key, selected_metrics, dim1_key, dim2_key, selected_metric
     }
 
 
+def _metric_sort_links(sort_by: str) -> dict:
+    """metric label -> href that re-sorts the 2D Cut table by clicking a
+    column header instead of the separate Sort dropdown - same sort_by
+    mechanism underneath (pl.MATRIX_SORT_OPTIONS), just a second way to
+    reach it. Preserves every other current query param (filters, both cut
+    dimensions, date range, etc.) via request.args, only overriding `sort`.
+    Clicking the metric that's already the active sort toggles its
+    direction; clicking a different metric defaults to High to Low."""
+    links = {}
+    for label in pl.SELECTABLE_METRIC_LABELS:
+        if sort_by == f"{label} (High to Low)":
+            new_sort = f"{label} (Low to High)"
+        else:
+            new_sort = f"{label} (High to Low)"
+        args = request.args.to_dict(flat=False)
+        args["sort"] = [new_sort]
+        links[label] = "?" + urlencode(args, doseq=True)
+    return links
+
+
 def _row_cap_note(cap: int, total: int, label: str) -> str:
     return (f"Showing top {cap:,} of {total:,} {label} values by order volume - "
             f"narrow with sidebar filters or raise Min orders to see fewer.")
@@ -439,7 +460,40 @@ def _delta(cur, prev):
     return cur - prev
 
 
-def build_kpi(cube_attr, f):
+def _sparkline_svg(values, width=96, height=26) -> str:
+    """Tiny inline SVG line sparkline (no JS, no chart library) from a short
+    list of recent daily values (raw 0-1 fractions, NaN/None allowed for
+    gaps) - a quick trend shape next to a KPI card's number, cheaper than
+    embedding a real Plotly chart 4 times over. stroke="currentColor" so it
+    automatically matches the card's text color in both themes."""
+    n = len(values)
+    if n < 2:
+        return ""
+    numeric = [v for v in values if v is not None and not pd.isna(v)]
+    if len(numeric) < 2:
+        return ""
+    lo, hi = min(numeric), max(numeric)
+    span = (hi - lo) or 1.0
+    coords = []
+    for i, v in enumerate(values):
+        if v is None or pd.isna(v):
+            continue
+        x = (i / (n - 1)) * (width - 4) + 2
+        y = height - 2 - ((v - lo) / span) * (height - 4)
+        coords.append(f"{x:.1f},{y:.1f}")
+    if len(coords) < 2:
+        return ""
+    points = " ".join(coords)
+    return (
+        f'<svg class="sparkline" width="{width}" height="{height}" viewBox="0 0 {width} {height}">'
+        f'<polyline points="{points}" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>'
+    )
+
+
+SPARKLINE_DAYS = 14
+
+
+def build_kpi(cube_attr, f, overall_daily=None):
     current = pl.aggregate_metrics_cube(cube_attr, f["range_start"], f["range_end"])
     previous = pl.aggregate_metrics_cube(cube_attr, f["prev_start"], f["prev_end"])
 
@@ -453,6 +507,12 @@ def build_kpi(cube_attr, f):
         cls = "good" if good else ("bad" if d != 0 else "")
         return val, f"{d*100:+.1f}pp", cls
 
+    def spark(metric_label):
+        if overall_daily is None or metric_label not in overall_daily.index:
+            return ""
+        recent = overall_daily.loc[metric_label].sort_index().tail(SPARKLINE_DAYS)
+        return _sparkline_svg(recent.tolist())
+
     fasr, fasr_d, fasr_c = fmt("FASR %", inverse=False)
     rto1, rto1_d, rto1_c = fmt("RTO %", inverse=True)
     rto_o, rto_o_d, rto_o_c = fmt("RTO % (Overall)", inverse=True)
@@ -460,12 +520,37 @@ def build_kpi(cube_attr, f):
 
     return dict(
         orders=f"{current['Orders']:,}",
-        fasr=fasr, fasr_delta=fasr_d, fasr_delta_class=fasr_c,
-        rto1=rto1, rto1_delta=rto1_d, rto1_delta_class=rto1_c,
+        fasr=fasr, fasr_delta=fasr_d, fasr_delta_class=fasr_c, fasr_spark=spark("FASR %"),
+        rto1=rto1, rto1_delta=rto1_d, rto1_delta_class=rto1_c, rto1_spark=spark("RTO in 1st Att %"),
         rto_overall=rto_o, rto_overall_delta=rto_o_d, rto_overall_delta_class=rto_o_c,
-        ndr=ndr, ndr_delta=ndr_d, ndr_delta_class=ndr_c,
+        rto_overall_spark=spark("RTO % (Overall)"),
+        ndr=ndr, ndr_delta=ndr_d, ndr_delta_class=ndr_c, ndr_spark=spark("NDR %"),
         period_days=f["period_days"], prev_start=f["prev_start"].date(), prev_end=f["prev_end"].date(),
     )
+
+
+def _filter_chips(f) -> list[str]:
+    """Short human-readable labels for every sidebar filter that's actually
+    narrowed from "all" - shown as a chip bar at the top of the page so the
+    current filter state is visible without opening the sidebar. Always
+    includes the date range; a dimension only gets a chip when it's not
+    simply "everything selected" (the default, no-op state)."""
+    chips = [f'{f["range_start"].date().isoformat()} to {f["range_end"].date().isoformat()}']
+    for label, selected, all_values in (
+        ("Brand", f["selected_brands"], f["all_brands"]),
+        ("Channel", f["selected_channels"], f["all_channels"]),
+        ("Payment", f["selected_payment_modes"], f["all_payment_modes"]),
+        ("State", f["selected_states"], f["all_states"]),
+        ("Status", f["selected_statuses"], f["all_statuses"]),
+        ("Courier", f["selected_couriers"], f["all_couriers"]),
+    ):
+        if len(selected) >= len(all_values) or len(all_values) == 0:
+            continue
+        if len(selected) <= 3:
+            chips.append(f'{label}: {", ".join(selected) if selected else "none"}')
+        else:
+            chips.append(f'{label}: {len(selected)} of {len(all_values)}')
+    return chips
 
 
 def _base_ctx(f, top_tab, extra_qs=None):
@@ -481,7 +566,8 @@ def _base_ctx(f, top_tab, extra_qs=None):
         all_couriers=f["all_couriers"], selected_couriers=f["selected_couriers"],
         table_css=rd.TABLE_CSS,
         upload_log_html=upload_log_html(), flash=request.args.get("flash"),
-        backup_timestamp=pl.backup_timestamp(),
+        backup_timestamp=pl.backup_timestamp(), store_timestamp=pl.store_timestamp(),
+        filter_chips=_filter_chips(f), metric_descriptions=pl.METRIC_DESCRIPTIONS,
         qs={**f["qs"], **(extra_qs or {})},
     )
 
@@ -587,7 +673,8 @@ def dashboard(subtab):
                 table = pl.group_orders_fasr_wide(src_df, outer_col, inner_col, pairs, granularity,
                                                    metrics_list=metrics_list, include_orders=include_orders)
                 table_html = rd.grouped_orders_fasr_table_html(pl.format_orders_fasr_for_display(table, granularity),
-                                                                 row_label=outer_label, subrow_label=inner_label)
+                                                                 row_label=outer_label, subrow_label=inner_label,
+                                                                 sort_links=_metric_sort_links(sort_by))
                 sort_options = pl.MATRIX_SORT_OPTIONS
     else:
         return "Unknown tab", 404
@@ -596,7 +683,7 @@ def dashboard(subtab):
                               min_orders, sort_by, cut_start, cut_end, dim_search_raw)
     ctx = _base_ctx(f, "dashboard", extra_qs=extra_qs)
     ctx.update(
-        subtab=subtab, kpi=build_kpi(cube_attr, f),
+        subtab=subtab, kpi=build_kpi(cube_attr, f, overall_daily=overall_daily),
         trend_chart_html=trend_chart_html, volume_chart_html=volume_chart_html,
         sort_options=sort_options, sort_by=sort_by,
         show_min_orders=show_min_orders, min_orders=min_orders,
@@ -688,7 +775,8 @@ def attempt_analysis(subtab):
                 table = pl.group_orders_fasr_wide(src_df, outer_col, inner_col, pairs, granularity,
                                                    metrics_list=metrics_list, include_orders=include_orders)
                 table_html = rd.grouped_orders_fasr_table_html(pl.format_orders_fasr_for_display(table, granularity),
-                                                                 row_label=outer_label, subrow_label=inner_label)
+                                                                 row_label=outer_label, subrow_label=inner_label,
+                                                                 sort_links=_metric_sort_links(sort_by))
                 sort_options = pl.MATRIX_SORT_OPTIONS
     else:
         return "Unknown tab", 404

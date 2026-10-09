@@ -261,6 +261,20 @@ METRICS = [
     ("NDR to RTO %", "NDR_TO_RTO", "NDR"),
     ("NDR to Pending %", "NDR_TO_PENDING", "NDR"),
 ]
+
+# Plain-language explanations for the "?" tooltip next to metric labels
+# (KPI cards, table row/column headers) - for anyone new to the dashboard
+# who doesn't already know what FASR/NDR-to-X mean.
+METRIC_DESCRIPTIONS = {
+    "Orders": "Total order count for the selected filters and date range.",
+    "FASR %": "First Attempt Success Rate - % of orders delivered successfully on the 1st delivery attempt.",
+    "RTO in 1st Att %": "% of orders returned to origin (RTO) on the 1st delivery attempt.",
+    "RTO % (Overall)": "% of orders that ended up RTO, regardless of which attempt it happened on.",
+    "NDR %": "Non-Delivery Report % - orders that were neither delivered nor RTO on the 1st attempt (failed attempt, pending retry).",
+    "NDR to Delivery %": "Of orders that were NDR on the 1st attempt, % that eventually got delivered on a later attempt.",
+    "NDR to RTO %": "Of orders that were NDR on the 1st attempt, % that eventually ended up RTO.",
+    "NDR to Pending %": "Of orders that were NDR on the 1st attempt, % still unresolved (no final outcome yet).",
+}
 # "Orders" isn't a ratio (no num/denom pair), so it isn't in METRICS itself,
 # but it's still a selectable row in the 1D/2D Cut tabs' metric checklist -
 # this is the full list of what a user can check, in display order.
@@ -540,6 +554,15 @@ def backup_timestamp() -> str | None:
     if not BACKUP_STORE_PATH.exists():
         return None
     return datetime.fromtimestamp(BACKUP_STORE_PATH.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+
+
+def store_timestamp() -> str | None:
+    """When the live store was last written to (last upload/merge) - shown
+    as a "Data last updated" indicator so it's clear how fresh the numbers
+    are, independent of the separate backup timestamp above."""
+    if not STORE_PATH.exists():
+        return None
+    return datetime.fromtimestamp(STORE_PATH.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
 
 
 # ---- Upload log (persistent, append-only, on disk) --------------------------

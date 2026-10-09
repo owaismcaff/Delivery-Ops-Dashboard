@@ -15,6 +15,8 @@ import html as _html
 
 import pandas as pd
 
+from pipeline import METRIC_DESCRIPTIONS
+
 METRIC_CSS_CLASS = {
     "FASR %": "m-fasr",
     "RTO in 1st Att %": "m-rto",
@@ -53,11 +55,11 @@ METRIC_CSS_CLASS = {
 TABLE_CSS = """
 <style>
 .dash-table-wrap {
-    background: #ffffff;
+    background: var(--surface, #ffffff);
     overflow: auto;
     max-height: 640px;
     border-radius: 14px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border, #e2e8f0);
     box-shadow: 0 1px 2px rgba(15,23,42,0.04), 0 1px 3px rgba(15,23,42,0.06);
     margin: 0.25rem 0 1.75rem 0;
 }
@@ -73,17 +75,20 @@ table.dash-table {
     white-space: nowrap;
 }
 .dash-table thead th {
-    background: #0f172a;
-    color: #f8fafc;
+    background: var(--table-header-bg, #0f172a);
+    color: var(--table-header-text, #f8fafc);
     position: sticky;
     top: 0;
     z-index: 3;
     text-align: right;
     font-weight: 600;
     font-size: 12.5px;
-    border-bottom: 1px solid #0f172a;
+    border-bottom: 1px solid var(--table-header-bg, #0f172a);
 }
 .dash-table thead th.label-col { text-align: left; z-index: 5; }
+.dash-table thead th a.sort-link { color: inherit; text-decoration: none; }
+.dash-table thead th a.sort-link:hover { text-decoration: underline; }
+.dash-table thead th a.sort-link .sort-arrow { font-size: 10px; margin-left: 2px; opacity: 0.8; }
 .dash-table td.group-col, .dash-table th.group-col {
     position: sticky;
     left: 0;
@@ -103,36 +108,36 @@ table.dash-table {
 }
 .dash-table thead th.group-col, .dash-table thead th.metric-col { z-index: 6; }
 .dash-table td.label-col {
-    background: #f8fafc;
+    background: var(--surface-alt, #f8fafc);
     font-weight: 600;
-    color: #334155;
+    color: var(--text-secondary, #334155);
     text-align: left;
-    border-right: 1px solid #e2e8f0;
+    border-right: 1px solid var(--border, #e2e8f0);
 }
 .dash-table td.date-col {
     text-align: right;
-    color: #1e293b;
-    border-bottom: 1px solid #eef1f6;
-    border-right: 1px solid #e8edf3;
+    color: var(--text-primary, #1e293b);
+    border-bottom: 1px solid var(--border-faint, #eef1f6);
+    border-right: 1px solid var(--border-faint, #e8edf3);
     font-variant-numeric: tabular-nums;
 }
-.dash-table th.date-col { border-right: 1px solid #e8edf3; }
+.dash-table th.date-col { border-right: 1px solid var(--border-faint, #e8edf3); }
 .dash-table th.date-col:last-child, .dash-table td.date-col:last-child { border-right: none; }
 /* Marks the last sub-column of each date's metric group (2D Cut, where
    several metrics sit side by side under one date) with a heavier line, so
    each date reads as one sealed-off block instead of metrics from
    neighboring dates blurring together. */
-.dash-table td.date-end, .dash-table th.date-end { border-right: 2px solid #94a3b8; }
-.dash-table tbody tr:hover td.date-col { background-color: #f0f5ff; }
-.dash-table tr.group-start td { border-top: 2px solid #cbd5e1; }
-.dash-table td.m-fasr { color: #15803d; }
-.dash-table td.m-rto { color: #b91c1c; }
-.dash-table td.m-ndr { color: #b45309; }
-.dash-table td.m-orders { color: #475569; font-weight: 500; }
+.dash-table td.date-end, .dash-table th.date-end { border-right: 2px solid var(--text-faint, #94a3b8); }
+.dash-table tbody tr:hover td.date-col { background-color: var(--hover-bg, #f0f5ff); }
+.dash-table tr.group-start td { border-top: 2px solid var(--border-strong, #cbd5e1); }
+.dash-table td.m-fasr { color: var(--good, #15803d); }
+.dash-table td.m-rto { color: var(--bad, #b91c1c); }
+.dash-table td.m-ndr { color: var(--warn, #b45309); }
+.dash-table td.m-orders { color: var(--text-label, #475569); font-weight: 500; }
 .dash-table td.m-days { color: #4338ca; font-weight: 500; }
-.dash-table td.label-col.m-fasr { color: #15803d; }
-.dash-table td.label-col.m-rto { color: #b91c1c; }
-.dash-table td.label-col.m-ndr { color: #b45309; }
+.dash-table td.label-col.m-fasr { color: var(--good, #15803d); }
+.dash-table td.label-col.m-rto { color: var(--bad, #b91c1c); }
+.dash-table td.label-col.m-ndr { color: var(--warn, #b45309); }
 /* Header sub-columns (2D Cut's Orders/FASR%/RTO%/... row) sit on the dark
    navy header background, so the data cells' dark saturated colors above
    would be nearly invisible there - these are softer, muted, light
@@ -147,12 +152,78 @@ table.dash-table {
 .dash-table-2row-header thead tr:nth-child(2) th { top: 34px; }
 .dash-table-2row-header thead tr:first-child th.date-col { text-align: center; }
 .dash-table th.sub-col { font-weight: 500; font-size: 11.5px; opacity: 0.85; }
+/* Conditional-formatting (heatmap) cells - background color set inline per
+   cell (see _heatmap_style in this file); text stays dark/readable
+   regardless of theme since the backgrounds are deliberately pale. */
+.dash-table td.heat-good { background-color: rgba(34,197,94,0.22); }
+.dash-table td.heat-mid { background-color: rgba(234,179,8,0.22); }
+.dash-table td.heat-bad { background-color: rgba(239,68,68,0.22); }
 </style>
 """
+
+# Conditional-formatting bands per metric: (good_cutoff, bad_cutoff) as raw
+# fractions (0-1), same scale as the ratios computed throughout pipeline.py.
+# "higher_better" metrics are green above good_cutoff, red below bad_cutoff;
+# "lower_better" flips that. Deliberately simple fixed bands for a quick,
+# readable heatmap - not percentile/relative scaling - so a cell's color
+# means the same thing on every page, not just relative to its own row.
+_HEATMAP_BANDS = {
+    "FASR %": ("higher_better", 0.75, 0.60),
+    "RTO in 1st Att %": ("lower_better", 0.05, 0.10),
+    "RTO % (Overall)": ("lower_better", 0.05, 0.10),
+    "NDR %": ("lower_better", 0.15, 0.25),
+    "NDR to Delivery %": ("higher_better", 0.55, 0.40),
+    "NDR to RTO %": ("lower_better", 0.20, 0.35),
+    "NDR to Pending %": ("lower_better", 0.10, 0.20),
+    "Delivered % (Overall)": ("higher_better", 0.75, 0.60),
+}
+
+
+def _heatmap_class(metric: str, display_value: str) -> str:
+    """CSS class for conditional-formatting a single cell, or "" if this
+    metric has no band defined or the cell is blank ("-"). display_value is
+    the already-formatted string ("78.6%") - table_html/
+    grouped_orders_fasr_table_html only ever see formatted tables (see
+    pipeline.format_wide_for_display), so parsing the string back to a
+    fraction here is simpler than threading the raw numeric table through
+    as a second argument everywhere these are called."""
+    band = _HEATMAP_BANDS.get(metric)
+    if band is None or not isinstance(display_value, str) or not display_value.endswith("%"):
+        return ""
+    try:
+        raw_value = float(display_value[:-1]) / 100
+    except ValueError:
+        return ""
+    direction, good_cutoff, bad_cutoff = band
+    if direction == "higher_better":
+        if raw_value >= good_cutoff:
+            return "heat-good"
+        if raw_value <= bad_cutoff:
+            return "heat-bad"
+        return "heat-mid"
+    else:
+        if raw_value <= good_cutoff:
+            return "heat-good"
+        if raw_value >= bad_cutoff:
+            return "heat-bad"
+        return "heat-mid"
 
 
 def _esc(v) -> str:
     return _html.escape(str(v))
+
+
+def _metric_label_html(metric: str) -> str:
+    """Escaped metric label, plus a "?" icon with a native-tooltip
+    explanation (see pipeline.METRIC_DESCRIPTIONS) when one exists for this
+    exact label - a bare native title attribute rather than a JS tooltip
+    library, since it only needs to work on hover, no styling ambition
+    beyond that."""
+    label = _esc(metric)
+    desc = METRIC_DESCRIPTIONS.get(metric)
+    if desc is None:
+        return label
+    return f'{label}<i class="metric-help" title="{_esc(desc)}">?</i>'
 
 
 def table_html(
@@ -191,14 +262,16 @@ def table_html(
                 metric = metrics[i + j]
                 cls = fixed_metric_class if fixed_metric_class is not None else METRIC_CSS_CLASS.get(metric, "")
                 row_vals = display_table.iloc[i + j]
-                tds = "".join(f'<td class="date-col {cls}">{_esc(v)}</td>' for v in row_vals)
+                tds = "".join(
+                    f'<td class="date-col {cls} {_heatmap_class(metric, v)}">{_esc(v)}</td>' for v in row_vals
+                )
                 group_cell = (
                     f'<td class="label-col group-col" rowspan="{span}">{_esc(grp)}</td>' if j == 0 else ""
                 )
                 row_class = ' class="group-start"' if j == 0 else ""
                 body_rows.append(
                     f'<tr{row_class}>{group_cell}'
-                    f'<td class="label-col metric-col {cls}">{_esc(metric)}</td>{tds}</tr>'
+                    f'<td class="label-col metric-col {cls}">{_metric_label_html(metric)}</td>{tds}</tr>'
                 )
             i += span
         table_class = "dash-table"
@@ -207,8 +280,8 @@ def table_html(
         body_rows = []
         for metric, row in display_table.iterrows():
             cls = fixed_metric_class if fixed_metric_class is not None else METRIC_CSS_CLASS.get(metric, "")
-            tds = "".join(f'<td class="date-col {cls}">{_esc(v)}</td>' for v in row)
-            body_rows.append(f'<tr><td class="label-col metric-col {cls}">{_esc(metric)}</td>{tds}</tr>')
+            tds = "".join(f'<td class="date-col {cls} {_heatmap_class(metric, v)}">{_esc(v)}</td>' for v in row)
+            body_rows.append(f'<tr><td class="label-col metric-col {cls}">{_metric_label_html(metric)}</td>{tds}</tr>')
         table_class = "dash-table no-group"
 
     return (
@@ -217,14 +290,23 @@ def table_html(
     )
 
 
-def grouped_orders_fasr_table_html(display_table: pd.DataFrame, row_label: str, subrow_label: str) -> str:
+def grouped_orders_fasr_table_html(
+    display_table: pd.DataFrame, row_label: str, subrow_label: str, sort_links: dict | None = None,
+) -> str:
     """Renders a City x Courier Cut / State x Courier Cut table (see
     pipeline.group_orders_fasr_wide): rows are a (State/City, Courier)
     MultiIndex - rowspan-grouped by the first level, same idea as
     table_html()'s has_group path - but columns are a (date, metric)
     MultiIndex (Orders, FASR % per date) instead of a flat date index, so
     this needs its own 2-row header (date spanning 2 columns, then an
-    Orders/FASR % sub-header) rather than reusing table_html()."""
+    Orders/FASR % sub-header) rather than reusing table_html().
+
+    sort_links, when given (see webapp._metric_sort_links), makes each
+    metric's FIRST occurrence across all dates a clickable column-header
+    link that re-sorts the whole table by that metric - an alternative to
+    the separate Sort dropdown. Only the first occurrence is linked (not
+    every date's copy of "FASR %") so clicking doesn't visually repeat N
+    times across a wide table."""
     dates = list(dict.fromkeys(d for d, _ in display_table.columns))
     # colspan must match however many metric sub-columns actually fall under
     # each date - the 2D Cut tab lets the user pick any number of metrics
@@ -243,11 +325,22 @@ def grouped_orders_fasr_table_html(display_table: pd.DataFrame, row_label: str, 
     # heavier border), so each date's whole block of metrics reads as one
     # sealed-off column group instead of blurring into the next date.
     cols_list = list(display_table.columns)
-    metric_header = "".join(
-        f'<th class="date-col sub-col {METRIC_CSS_CLASS.get(m, "")}'
-        f'{" date-end" if (i == len(cols_list) - 1 or cols_list[i + 1][0] != d) else ""}">{_esc(m)}</th>'
-        for i, (d, m) in enumerate(cols_list)
-    )
+    sort_links = sort_links or {}
+    _linked_metrics = set()
+    metric_header_cells = []
+    for i, (d, m) in enumerate(cols_list):
+        end_cls = " date-end" if (i == len(cols_list) - 1 or cols_list[i + 1][0] != d) else ""
+        label = _esc(m)
+        href = sort_links.get(m)
+        if href is not None and m not in _linked_metrics:
+            _linked_metrics.add(m)
+            desc = METRIC_DESCRIPTIONS.get(m)
+            help_icon = f'<i class="metric-help" title="{_esc(desc)}">?</i>' if desc else ""
+            label = f'<a class="sort-link" href="{_esc(href)}">{label}</a>{help_icon}'
+        metric_header_cells.append(
+            f'<th class="date-col sub-col {METRIC_CSS_CLASS.get(m, "")}{end_cls}">{label}</th>'
+        )
+    metric_header = "".join(metric_header_cells)
     header = (
         f'<tr><th class="label-col group-col"></th><th class="label-col metric-col"></th>{date_header}</tr>'
         f'<tr><th class="label-col group-col">{_esc(row_label)}</th>'
@@ -271,7 +364,8 @@ def grouped_orders_fasr_table_html(display_table: pd.DataFrame, row_label: str, 
             for k, ((d, metric), v) in enumerate(zip(cols_list, row_vals)):
                 cls = METRIC_CSS_CLASS.get(metric, "m-fasr")
                 end_cls = " date-end" if (k == len(cols_list) - 1 or cols_list[k + 1][0] != d) else ""
-                tds.append(f'<td class="date-col {cls}{end_cls}">{_esc(v)}</td>')
+                heat_cls = _heatmap_class(metric, v)
+                tds.append(f'<td class="date-col {cls}{end_cls} {heat_cls}">{_esc(v)}</td>')
             group_cell = (
                 f'<td class="label-col group-col" rowspan="{span}">{_esc(grp)}</td>' if j == 0 else ""
             )

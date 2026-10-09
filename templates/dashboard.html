@@ -2,11 +2,11 @@
 {% block content %}
 
 <div class="kpi-row">
-  <div class="kpi-card"><div class="label">Orders</div><div class="value">{{ kpi.orders }}</div></div>
-  <div class="kpi-card"><div class="label">FASR %</div><div class="value">{{ kpi.fasr }}</div><div class="delta {{ kpi.fasr_delta_class }}">{{ kpi.fasr_delta }}</div></div>
-  <div class="kpi-card"><div class="label">RTO % (1st Att)</div><div class="value">{{ kpi.rto1 }}</div><div class="delta {{ kpi.rto1_delta_class }}">{{ kpi.rto1_delta }}</div></div>
-  <div class="kpi-card"><div class="label">RTO % (Overall)</div><div class="value">{{ kpi.rto_overall }}</div><div class="delta {{ kpi.rto_overall_delta_class }}">{{ kpi.rto_overall_delta }}</div></div>
-  <div class="kpi-card"><div class="label">NDR %</div><div class="value">{{ kpi.ndr }}</div><div class="delta {{ kpi.ndr_delta_class }}">{{ kpi.ndr_delta }}</div></div>
+  <div class="kpi-card"><div class="label">Orders<i class="metric-help" title="{{ metric_descriptions['Orders'] }}">?</i></div><div class="value">{{ kpi.orders }}</div></div>
+  <div class="kpi-card"><div class="label">FASR %<i class="metric-help" title="{{ metric_descriptions['FASR %'] }}">?</i></div><div class="value">{{ kpi.fasr }}</div><div class="delta {{ kpi.fasr_delta_class }}">{{ kpi.fasr_delta }}</div>{{ kpi.fasr_spark|safe }}</div>
+  <div class="kpi-card"><div class="label">RTO % (1st Att)<i class="metric-help" title="{{ metric_descriptions['RTO in 1st Att %'] }}">?</i></div><div class="value">{{ kpi.rto1 }}</div><div class="delta {{ kpi.rto1_delta_class }}">{{ kpi.rto1_delta }}</div>{{ kpi.rto1_spark|safe }}</div>
+  <div class="kpi-card"><div class="label">RTO % (Overall)<i class="metric-help" title="{{ metric_descriptions['RTO % (Overall)'] }}">?</i></div><div class="value">{{ kpi.rto_overall }}</div><div class="delta {{ kpi.rto_overall_delta_class }}">{{ kpi.rto_overall_delta }}</div>{{ kpi.rto_overall_spark|safe }}</div>
+  <div class="kpi-card"><div class="label">NDR %<i class="metric-help" title="{{ metric_descriptions['NDR %'] }}">?</i></div><div class="value">{{ kpi.ndr }}</div><div class="delta {{ kpi.ndr_delta_class }}">{{ kpi.ndr_delta }}</div>{{ kpi.ndr_spark|safe }}</div>
 </div>
 <div class="section-caption">vs. previous {{ kpi.period_days }}-day period ({{ kpi.prev_start }} to {{ kpi.prev_end }})</div>
 

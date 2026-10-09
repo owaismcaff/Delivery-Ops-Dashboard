@@ -3,10 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <title>Delivery Ops Dashboard</title>
+<script>
+// Applied before first paint (inline, head) so there's no flash of the
+// wrong theme while style.css/the deferred toggle script load.
+(function() {
+    try {
+        var saved = localStorage.getItem('fasrTheme');
+        if (saved === 'dark' || saved === 'light') {
+            document.documentElement.setAttribute('data-theme', saved);
+        }
+    } catch (e) {}
+})();
+</script>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 {{ table_css|safe }}
 </head>
 <body>
+<div id="loadingOverlay"><div class="box"><div class="spinner"></div><span>Loading...</span></div></div>
 <div class="layout">
 
   <div class="sidebar" id="sidebar">
@@ -144,12 +157,20 @@
 
   <div class="main">
     <button type="button" id="sidebarToggle" class="sidebar-toggle"></button>
+    <button type="button" id="themeToggle" class="theme-toggle"></button>
     <h1>Delivery Ops Dashboard</h1>
+    {% if store_timestamp %}<div class="last-updated">Data last updated: {{ store_timestamp }}</div>{% endif %}
 
     <div class="top-tabs">
       <a href="{{ url_for('dashboard', subtab='overall', **qs) }}" class="{% if top_tab=='dashboard' %}active{% endif %}">Dashboard</a>
       <a href="{{ url_for('attempt_analysis', subtab='overall', **qs) }}" class="{% if top_tab=='attempt' %}active{% endif %}">Attempt Analysis</a>
     </div>
+
+    {% if filter_chips %}
+    <div class="filter-chips">
+      {% for chip in filter_chips %}<span class="filter-chip">{{ chip }}</span>{% endfor %}
+    </div>
+    {% endif %}
 
     {% block content %}{% endblock %}
   </div>
@@ -227,6 +248,55 @@ document.querySelectorAll('.dash-table-wrap').forEach(function(wrap) {
         apply(collapsed);
         try { localStorage.setItem('fasrSidebarCollapsed', collapsed ? '1' : '0'); } catch (e) {}
     });
+})();
+
+// Dark mode toggle - persisted via localStorage, applied as data-theme on
+// <html> (see the inline head script above, which applies it pre-paint to
+// avoid a flash of the wrong theme on later page loads). Known gap: the
+// Plotly trend/volume charts aren't theme-aware yet (fixed light template),
+// so they'll stay light-styled in dark mode for now.
+(function() {
+    var themeBtn = document.getElementById('themeToggle');
+    var root = document.documentElement;
+
+    function currentTheme() {
+        return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    }
+    function apply(theme) {
+        root.setAttribute('data-theme', theme);
+        themeBtn.textContent = theme === 'dark' ? '☀ Light mode' : '☾ Dark mode';
+    }
+
+    apply(currentTheme());
+    themeBtn.addEventListener('click', function() {
+        var next = currentTheme() === 'dark' ? 'light' : 'dark';
+        apply(next);
+        try { localStorage.setItem('fasrTheme', next); } catch (e) {}
+    });
+})();
+
+// Loading overlay - shown immediately on any navigation away from this
+// page (link click, form submit, including the sidebar's own filter form),
+// since some operations here (large exports, a cube rebuild after upload)
+// take real time and the browser would otherwise just look frozen with no
+// feedback. Hidden automatically once the new page finishes loading
+// (pageshow covers both a fresh load and back/forward-cache restores).
+(function() {
+    var overlay = document.getElementById('loadingOverlay');
+    function show() { overlay.classList.add('active'); }
+    document.addEventListener('submit', function(e) {
+        if (!e.defaultPrevented) show();
+    });
+    document.addEventListener('click', function(e) {
+        var a = e.target.closest('a[href]');
+        if (!a) return;
+        var href = a.getAttribute('href');
+        // Skip same-page/no-op links (anchors, javascript:) and anything
+        // opening in a new tab - only a real navigation away warrants it.
+        if (!href || href.startsWith('#') || href.startsWith('javascript:') || a.target === '_blank') return;
+        show();
+    });
+    window.addEventListener('pageshow', function() { overlay.classList.remove('active'); });
 })();
 </script>
 </body>
