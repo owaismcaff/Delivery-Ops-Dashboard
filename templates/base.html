@@ -23,6 +23,7 @@
 <div class="layout">
 
   <div class="sidebar" id="sidebar">
+    <img src="{{ url_for('static', filename='mcaffeine_logo.png') }}" alt="mCaffeine" class="sidebar-logo">
     {% if session.get('is_admin') %}
     <h2>Upload daily data</h2>
     <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
@@ -156,9 +157,13 @@
   </div>
 
   <div class="main">
-    <button type="button" id="sidebarToggle" class="sidebar-toggle"></button>
-    <button type="button" id="themeToggle" class="theme-toggle"></button>
-    <h1>Delivery Ops Dashboard</h1>
+    <div class="main-header-row">
+      <div>
+        <button type="button" id="sidebarToggle" class="sidebar-toggle"></button>
+        <h1>Delivery Ops Dashboard</h1>
+      </div>
+      <button type="button" id="themeToggle" class="theme-toggle-icon" aria-label="Toggle dark mode"></button>
+    </div>
     {% if store_timestamp %}<div class="last-updated">Data last updated: {{ store_timestamp }}</div>{% endif %}
 
     <div class="top-tabs">
@@ -284,7 +289,8 @@ document.querySelectorAll('.dash-table-wrap').forEach(function(wrap) {
     }
     function apply(theme) {
         root.setAttribute('data-theme', theme);
-        themeBtn.textContent = theme === 'dark' ? '☀ Light mode' : '☾ Dark mode';
+        themeBtn.textContent = theme === 'dark' ? '☀' : '☾';
+        themeBtn.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
         applyChartTheme(theme);
     }
 

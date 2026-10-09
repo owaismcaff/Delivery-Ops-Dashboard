@@ -75,12 +75,14 @@ html, body { margin: 0; background: var(--bg); color: var(--text-primary); overf
     margin-bottom: 0.9rem;
 }
 .sidebar-toggle:hover { background: var(--surface-alt); }
-.theme-toggle {
-    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px;
-    padding: 6px 12px; font-size: 12.5px; cursor: pointer; color: var(--text-secondary);
-    margin-bottom: 0.9rem; margin-left: 8px;
+.sidebar-logo { display: block; height: 32px; width: auto; margin: 0 0 1.1rem 0; }
+.main-header-row { display: flex; align-items: flex-start; justify-content: space-between; }
+.theme-toggle-icon {
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 50%;
+    width: 36px; height: 36px; flex-shrink: 0; font-size: 16px; line-height: 1; cursor: pointer;
+    color: var(--text-secondary); display: flex; align-items: center; justify-content: center;
 }
-.theme-toggle:hover { background: var(--surface-alt); }
+.theme-toggle-icon:hover { background: var(--surface-alt); }
 .sidebar form[action=""] { display: flex; flex-direction: column; }
 .filters-scroll { flex: 1 1 auto; }
 .apply-filters-bar {
