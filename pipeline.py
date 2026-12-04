@@ -382,7 +382,15 @@ def clean_upload(raw_csv_path_or_buffer) -> tuple[pd.DataFrame, dict]:
         df["Lane"] = "Unknown"
     df = df.drop(columns=["Key"], errors="ignore")
 
-    df = df.drop_duplicates(subset=["Order code"], keep="first").copy()
+    # Raw exports can carry multiple rows per Order code (e.g. an order that
+    # bounced between couriers on reattempt, or repeated status-history
+    # lines). Sort newest-first before deduping so the row that survives is
+    # always the most recent one - relying on file order being newest-first
+    # (true ~92% of the time, but not guaranteed) silently keeps a stale
+    # courier/status for the rest.
+    df["_sort_key"] = _parse_dates(df["Order date"])
+    df = df.sort_values("_sort_key", ascending=False, kind="stable")
+    df = df.drop_duplicates(subset=["Order code"], keep="first").drop(columns=["_sort_key"]).copy()
     n_after_dedup = len(df)
 
     df["Order date"] = _parse_dates(df["Order date"])
