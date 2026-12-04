@@ -28,17 +28,36 @@ import pipeline as pl
 import render as rd
 
 app = Flask(__name__)
-# A fresh random key each process start is fine here - it only means admin
-# sessions don't survive a server restart (same as having to log in again
-# after any reboot), not a real security gap for this single-admin tool.
-# Set FASR_SECRET_KEY explicitly if session persistence across restarts ever
-# matters (e.g. once this runs behind a process manager that restarts it).
+# A fresh random key each process start is harmless for local/manual use -
+# it only means admin sessions don't survive a restart. On a real deploy
+# (AWS, Render, etc.) behind a process manager that restarts the app on its
+# own, this becomes a real problem: every restart silently logs the admin
+# out, with no error, just a confusing "why am I logged out again". Set
+# FASR_SECRET_KEY explicitly as a fixed deployment secret there - the
+# warning below is the tripwire if that step gets missed.
 app.secret_key = os.environ.get("FASR_SECRET_KEY") or secrets.token_hex(32)
+if not os.environ.get("FASR_SECRET_KEY"):
+    print(
+        "[FASR] WARNING: FASR_SECRET_KEY is not set - using a random key for "
+        "this process only. Admin sessions will not survive a restart. Set "
+        "FASR_SECRET_KEY to a fixed value in any deployed environment.",
+        flush=True,
+    )
 
 # No hardcoded fallback password - if FASR_ADMIN_PASSWORD isn't set, admin
 # login is simply unavailable (see admin_login()) rather than silently
-# accepting some default/blank password.
+# accepting some default/blank password. One shared, fixed admin password
+# by design (confirmed 2026-12-04) - no self-service reset/change flow, so
+# this is the only place the password is ever compared.
 ADMIN_PASSWORD = os.environ.get("FASR_ADMIN_PASSWORD")
+
+# Cookie hardening for a real deployment, off by default so local HTTP
+# access still works (a Secure cookie is simply never sent over plain
+# HTTP, which would silently break login on localhost). Set
+# FASR_SECURE_COOKIES=1 once this runs behind real HTTPS (e.g. on AWS).
+if os.environ.get("FASR_SECURE_COOKIES", "").lower() in ("1", "true", "yes"):
+    app.config["SESSION_COOKIE_SECURE"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 
 def admin_required(view_func):
