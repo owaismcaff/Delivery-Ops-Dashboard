@@ -3,7 +3,7 @@ set -e
 
 NGROK_AUTHTOKEN="YOUR_NGROK_AUTHTOKEN"
 NGROK_DOMAIN="YOUR_STATIC_DOMAIN"       # e.g. something.ngrok-free.app
-ADMIN_PASSWORD="owaisf10"
+ADMIN_PASSWORD="CHANGE_ME"
 
 echo "=== Installing Python, git, pip ==="
 sudo apt-get update -y
