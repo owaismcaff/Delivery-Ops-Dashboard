@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
 
+<button type="button" id="summaryToggle" class="sidebar-toggle"></button>
+<div class="summary-panel" id="summaryPanel">
 <div class="kpi-row">
   <div class="kpi-card"><div class="label">Orders<i class="metric-help" title="{{ metric_descriptions['Orders'] }}">?</i></div><div class="value">{{ kpi.orders }}</div></div>
   <div class="kpi-card"><div class="label">FASR %<i class="metric-help" title="{{ metric_descriptions['FASR %'] }}">?</i></div><div class="value">{{ kpi.fasr }}</div><div class="delta {{ kpi.fasr_delta_class }}">{{ kpi.fasr_delta }}</div>{{ kpi.fasr_spark|safe }}</div>
@@ -12,6 +14,7 @@
 
 <div class="chart-block">{{ trend_chart_html|safe }}</div>
 <div class="chart-block">{{ volume_chart_html|safe }}</div>
+</div>
 
 <hr style="border:none;border-top:1px solid #e2e8f0;margin:1.2rem 0;">
 

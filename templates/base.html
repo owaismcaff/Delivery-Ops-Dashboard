@@ -85,6 +85,9 @@
      <input type="hidden" name="cut_end" value="{{ qs.cut_end }}">
      <input type="hidden" name="dim_search" value="{{ qs.dim_search }}">
      <div class="filters-scroll">
+      <div class="checkbox-list-actions" style="margin-bottom:0.6rem;">
+        <span onclick="setAllFilters(true)">Select all filters</span><span onclick="setAllFilters(false)">Clear all filters</span>
+      </div>
       <div class="filter-field">
         <label>Table view</label>
         <div class="radio-row">
@@ -189,6 +192,14 @@ function setAll(link, checked) {
     list.querySelectorAll('input[type=checkbox]').forEach(function(cb) { cb.checked = checked; });
 }
 
+// Select/clear every checkbox across every filter group at once (Brand,
+// Channel, Payment mode, State, Status, Courier) - same effect as clicking
+// each accordion's own All/None, just for all of them in one go. Still
+// requires "Apply filters" afterward, same as any other sidebar change.
+function setAllFilters(checked) {
+    document.querySelectorAll('.sidebar .checkbox-list input[type=checkbox]').forEach(function(cb) { cb.checked = checked; });
+}
+
 function filterCheckboxList(input) {
     var query = input.value.toLowerCase();
     var list = input.closest('.filter-field').querySelector('.checkbox-list');
@@ -257,6 +268,38 @@ document.querySelectorAll('.dash-table-wrap').forEach(function(wrap) {
     });
 })();
 
+// Dashboard summary panel (KPI cards + trend/volume charts) - optional,
+// collapsible the same way as the sidebar above. Only present on the main
+// dashboard page, so both lookups are null-guarded for every other page.
+(function() {
+    var panel = document.getElementById('summaryPanel');
+    var toggleBtn = document.getElementById('summaryToggle');
+    if (!panel || !toggleBtn) return;
+
+    function resizeCharts() {
+        if (!window.Plotly) return;
+        panel.querySelectorAll('.js-plotly-plot').forEach(function(gd) {
+            try { Plotly.Plots.resize(gd); } catch (e) {}
+        });
+    }
+
+    function apply(collapsed) {
+        panel.classList.toggle('collapsed', collapsed);
+        toggleBtn.textContent = collapsed ? '☰ Show summary' : '☰ Hide summary';
+        if (!collapsed) requestAnimationFrame(resizeCharts);
+    }
+
+    var stored = null;
+    try { stored = localStorage.getItem('fasrSummaryCollapsed'); } catch (e) {}
+    apply(stored === '1');
+
+    toggleBtn.addEventListener('click', function() {
+        var collapsed = !panel.classList.contains('collapsed');
+        apply(collapsed);
+        try { localStorage.setItem('fasrSummaryCollapsed', collapsed ? '1' : '0'); } catch (e) {}
+    });
+})();
+
 // Dark mode toggle - persisted via localStorage, applied as data-theme on
 // <html> (see the inline head script above, which applies it pre-paint to
 // avoid a flash of the wrong theme on later page loads). Also restyles any
@@ -321,6 +364,11 @@ document.querySelectorAll('.dash-table-wrap').forEach(function(wrap) {
     var overlay = document.getElementById('loadingOverlay');
     function show() { overlay.classList.add('active'); }
     document.addEventListener('submit', function(e) {
+        // download-form submits (the Download CSV buttons) respond with
+        // Content-Disposition: attachment - the browser saves the file and
+        // never navigates away, so pageshow (which normally hides this)
+        // never fires and the overlay is stuck until a manual refresh.
+        if (e.target.classList && e.target.classList.contains('download-form')) return;
         if (!e.defaultPrevented) show();
     });
     document.addEventListener('click', function(e) {
